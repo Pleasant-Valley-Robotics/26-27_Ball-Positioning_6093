@@ -6,6 +6,60 @@ import ballpositioning.fileIO as fileIO
 
 from pathlib import Path
 
+def quickRunVideo(filePath: Path):
+
+    computeOutput = converter.computeVideo(filePath)
+
+    if computeOutput is None:
+        print(f"there was an error in computing video {filePath}")
+        return
+
+    coords, timeStamps = computeOutput
+
+    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix("")
+
+    fileIO.writeData("raw" / outputFolder, coords, timeStamps)
+
+def setHeader(filePath: Path):
+    pointGrabber = PointGrabber()
+    pointGrabber.setFileName(filePath)
+    pointGrabber.openWindow()
+    pointGrabber.loadVideo(10)
+    points = pointGrabber.getPoints(3)
+    pointGrabber.closeWindow()
+
+    if points is None:
+        print("Could not grab points")
+        return
+    
+    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix("")
+
+    fileIO.writeHeader("raw" / outputFolder, [points[0], points[1], points[2]])
+
+def transformFile(filePath: Path):
+    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix("")
+
+    fileName = "raw" / outputFolder
+
+    coords, timeStamps = fileIO.loadData(str(fileName))
+
+    header = fileIO.getHeader(fileName)
+
+    if header is None:
+        return
+
+    dimensions = converter.getVideoDimensions(filePath)
+
+    if dimensions is None:
+        return
+
+    matrix = converter.get2PTransformMatrix(header[0], header[1], dimensions)
+
+    realPoints, correctedTime = converter.transformPoints(matrix, coords, timeStamps)
+    
+    fileIO.writeData("transformed" / outputFolder, realPoints, correctedTime)
+
+
 def runVideo(filePath: Path):
     pointGrabber = PointGrabber()
     pointGrabber.setFileName(filePath)
@@ -53,12 +107,13 @@ def runVideo(filePath: Path):
 def runFolder(directory: Path):
     for path in directory.rglob("*"):
         if path.is_file():
-            runVideo(path)
+            print("Current File: " + path.stem)
+            quickRunVideo(path)
             # exit()
 
-# runFolder(Path("videos/MultiCompute_2"))
+runFolder(Path("videos/MultiCompute_3"))
 
-runVideo(Path("videos/MultiCompute_2/1000_MotorSpeed/20261027_185022.mp4"))
+# runVideo(Path("videos/MultiCompute_3/1300_MotorSpeed/20261027_185022.mp4"))
 
 # grapher.testMultiple()
 # grapher.testSingle()

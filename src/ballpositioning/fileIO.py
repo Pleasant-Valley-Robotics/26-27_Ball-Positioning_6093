@@ -11,10 +11,40 @@ def writeData(filePath: Path, coords: np.ndarray, timeStamps: np.ndarray, header
     path = "data" / filePath.with_suffix(".txt")
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as file:
-        file.write(header)
+        file.write(header + "\n")
         for x, y, z in zip(xPoints, yPoints, timeStamps):
             file.write(f"{x} {y} {z}\n")
-            
+
+def writeHeader(filePath: Path, headerData):
+    with open(filePath, 'r') as file:
+        lines = file.readlines()
+
+    if len(lines) < 1:
+        return
+
+    header = ", ".join([" ".join([str(value) for value in point]) for point in headerData])
+
+    lines[0] = header + "\n"
+
+    with open(filePath, "w") as file:
+        file.writelines(lines)
+
+def getHeader(filePath: Path):
+    with open(filePath, "r") as file:
+        lines = file.readlines()
+
+    if len(lines) < 1:
+        return
+
+    data = lines[0].strip()
+    points = data.split(",")
+    if len(data) < 2:
+        return
+
+    header = [point.split(" ") for point in points]
+
+    return header
+
 def loadData(filePath: str):
     xPoints: np.ndarray = np.array([])
     yPoints: np.ndarray = np.array([])

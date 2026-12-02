@@ -2,11 +2,14 @@ import cv2
 import numpy as np
 from pathlib import Path
 from colorsys import hls_to_rgb
+from enum import Enum, auto
+from ballpositioning.grapher import graphPoints
+from ballpositioning.fileIO import loadData
 
-blur = 11
+blur = 33
 
-lowerYellow = np.array([20, 100, 100])
-upperYellow = np.array([30, 255, 255])
+lowerYellow = np.array([0, 0, 200])
+upperYellow = np.array([40, 255, 255])
 
 lowerGreenHSL = np.array([150, 20, 30]) # in hsl
 upperGreenHSL = np.array([180, 100, 100]) # in hsl
@@ -27,18 +30,77 @@ def hsl_to_hsv_pixel(h, s, l):
   return hsv_pixel[0][0]
 """
 
-lower = lowerGreen
-upper = upperGreen
+# lower = lowerGreen
+# upper = upperGreen
+
+lower = lowerYellow
+upper = upperYellow
 
 def getVideoPath(fileName: str):
     return Path("videos") / (fileName + ".mp4")
 
-def findBallCenter(image) -> tuple[int, int] | None:
-    if image is None:
-        print("Error: Image could not be read.")
-        return None
+class detecMeth(Enum):
+    hough = auto()
+    color = auto()
+    contour = auto()
 
-    blurred = cv2.GaussianBlur(image, (blur, blur), 0)
+def houghCirclesMethod(img) -> tuple[float, float, float] | None:
+    # image = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    # greyBlurred = cv2.medianBlur(image, blur)
+
+    if img.ndim == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    # circles = cv2.HoughCircles(
+    #     img, 
+    #     cv2.HOUGH_GRADIENT,
+    #     dp=1,
+    #     minDist=30,
+    #     param1=70,
+    #     param2=10,
+    #     minRadius=15,
+    #     maxRadius=70
+    # )
+
+    circles = cv2.HoughCircles(
+        img, 
+        cv2.HOUGH_GRADIENT,
+        dp=1,
+        minDist=30,
+        param1=100,
+        param2=15,
+        minRadius=20,
+        maxRadius=70
+    )
+    if circles is None:
+        return None
+    # print(len(circles))
+    for x, y, r in circles[0, :]:
+        # print(r)
+        return x, y, r
+
+def contourMethod(img) -> tuple[int, int] | None:
+    contours, _ = cv2.findContours(img, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # print(len(contours))
+    for cnt in contours:
+        (x, y), radius = cv2.minEnclosingCircle(cnt)
+        return int(x), int(y)
+
+def getRegionOfInterest(image, circle: tuple[float, float, float]) -> tuple[np.ndarray, tuple[int, int]]:
+    padding = 5
+    x, y, r = circle
+    x1 = int(max(0, x - r - padding))
+    y1 = int(max(0, y - r - padding))
+    x2 = int(min(image.shape[1], x + r + padding))
+    y2 = int(min(image.shape[0], y + r + padding))
+
+    roi = image[y1:y2, x1:x2]
+
+    return roi, (x1, y1)
+
+def getColorMask(img):
+    blurred = cv2.GaussianBlur(img, (blur, blur), 0)
 
     hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
 
@@ -46,22 +108,25 @@ def findBallCenter(image) -> tuple[int, int] | None:
 
     mask = cv2.erode(mask, None, iterations=2) # type: ignore
     mask = cv2.dilate(mask, None, iterations=2) # type: ignore
-        
-    moments = cv2.moments(mask)
+    return mask
 
-    # cv2.imshow("image", mask)
-    # cv2.waitKey(0)
+def getMomentPosition(img) -> tuple[int, int] | None:
+    moments = cv2.moments(img)
 
     if moments["m00"] == 0:
         return None
-
+    
     centerX = int(moments["m10"] / moments["m00"])
     centerY = int(moments["m01"] / moments["m00"])
-
-    # cv2.circle(image, (centerX, centerY), 10, (0, 0, 255), -1)
-    # cv2.imwrite("detected_center.png", image)
+    
+    # cv2.circle(img, (centerX, centerY), 10, (0, 0, 255), -1)
+    # cv2.imwrite("detected_center.png", img)
 
     return centerX, centerY
+
+def colorMaskMethod(img) -> tuple[int, int] | None:
+    mask = getColorMask(img)
+    return getMomentPosition(mask)
     
 def get2PTransformMatrix(p1, p2, dimensions: tuple[int, int]):
     pixelDist = np.linalg.norm(p2 - p1)
@@ -105,12 +170,11 @@ def rectifyImage(image: np.ndarray, matrix):
     rectified = cv2.warpPerspective(image, matrix, outputSize)
     return rectified
 
-
 def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('inf')) -> tuple[np.ndarray, np.ndarray] | None:
     capture = cv2.VideoCapture(str(videoPath.resolve()))
     if not capture.isOpened():
         print("Error: could not open video")
-        exit(1)
+        return
 
     xPoints: np.ndarray = np.array([])
     yPoints: np.ndarray = np.array([])
@@ -118,7 +182,13 @@ def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('
 
     capture.set(cv2.CAP_PROP_POS_FRAMES, startFrame)
 
-    currentFrame: int = startFrame
+    currentFrame = startFrame
+
+    backGroundSubtractor = cv2.createBackgroundSubtractorMOG2(
+        history=500,
+        varThreshold=1,
+        detectShadows=False
+    )
 
     while capture.isOpened():
         ret, frame = capture.read()
@@ -127,14 +197,29 @@ def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('
             print("Reached the end of the video or failed to load frame.")
             break
 
-        position = findBallCenter(frame)
+        mask = getColorMask(frame)
 
-        if position is None:
-            print("Can't find position of ball!")
+        mask = backGroundSubtractor.apply(mask)
+
+        circle = houghCirclesMethod(mask)
+
+        if circle is None:
+            # print("fuck you hough")
             continue
 
-        xPoints = np.append(xPoints, position[0])
-        yPoints = np.append(yPoints, position[1])
+        roi, roiOffset = getRegionOfInterest(mask, circle)
+
+        position = getMomentPosition(roi)
+
+        # cv2.imshow("Foreground", mask)
+        # cv2.waitKey(0)
+
+        if position is None:
+            # print("Can't find position of ball!")
+            continue
+
+        xPoints = np.append(xPoints, position[0] + roiOffset[0])
+        yPoints = np.append(yPoints, position[1] + roiOffset[1])
         timeStamps = np.append(timeStamps, capture.get(cv2.CAP_PROP_POS_MSEC))
 
         currentFrame += 1
@@ -144,6 +229,7 @@ def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('
     coords = np.vstack((xPoints, yPoints))
 
     return coords, timeStamps
+
 
 def getVideoDimensions(videoPath: Path) -> tuple[int, int] | None:
     cap = cv2.VideoCapture(str(videoPath.resolve()))
@@ -175,7 +261,7 @@ def getVideoFrame(videoPath: Path, desiredFrameNum: int) -> np.ndarray:
     capture = cv2.VideoCapture(str(videoPath.resolve()))
     if not capture.isOpened():
         print("Error: could not open video")
-        exit(1)
+        return np.ndarray(0)
 
     frameNum = 0
 
@@ -184,7 +270,7 @@ def getVideoFrame(videoPath: Path, desiredFrameNum: int) -> np.ndarray:
     ret, frame = capture.read()
     if not ret:
         print("Reached the end of the video or failed to load frame before desired frame")
-        exit(1)
+        return getVideoFrame(videoPath, desiredFrameNum - 1)
 
     return frame
 
@@ -192,7 +278,8 @@ def loadImage(imagePath: str):
     return cv2.imread(imagePath)
 
 if __name__ == "__main__":
-    #videoPath = Path("videos/fullTest.mp4")
+    videoPath = Path("videos/MultiCompute_3/1300_Rhino/20261125_102438.mp4")
+    # videoPath = Path("videos/MultiCompute_2/1300_MotorSpeed/20261027_191051.mp4")
 
     #fileOutPath = "data.txt"
     
@@ -201,7 +288,6 @@ if __name__ == "__main__":
 
     #xPoints, yPoints = grapher.loadData(fileOutPath)
 
-    """
     output = computeVideo(videoPath)
 
     if output is None:
@@ -210,15 +296,19 @@ if __name__ == "__main__":
 
     coords, timeStamps = output
 
-    grapher.writeData(fileOutPath, coords, timeStamps)
+    # grapher.writeData(fileOutPath, coords, timeStamps)
 
-    grapher.graphPoints(timeStamps, coords[0])
-    grapher.graphPoints(timeStamps, coords[1])
+    graphPoints(timeStamps, coords[0])
+    graphPoints(timeStamps, coords[1])
     #grapher.graphPoints(np.array([centerX]), np.array([centerY]))
-    """
-    testImage = loadImage("images/goofyBG.jpg")
-    coords = findBallCenter(testImage)
-    print(coords)
+
+    coords1, timeStamps1 = loadData("data/raw/MultiCompute_2/1300_MotorSpeed/20261027_191051.txt")
+    graphPoints(timeStamps1, coords1[0])
+    graphPoints(timeStamps1, coords1[1])
+    
+    # testImage = loadImage("images/yellowTestImage.png")
+    # coords = findBallCenter(testImage)
+    # print(coords)
 
 
     cv2.destroyAllWindows()

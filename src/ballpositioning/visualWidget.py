@@ -59,10 +59,10 @@ class PointGrabber(Grabber):
             key = cv2.waitKey(50)
             if key == 27:
                 cv2.destroyAllWindows()
-                exit(1)
+                return [0] * pointNum
             if cv2.getWindowProperty(self.windowName, cv2.WND_PROP_VISIBLE) < 1:
                 cv2.destroyAllWindows()
-                exit(1)
+                return [0] * pointNum
         return self.points
     
     def clickEvent(self, event, x, y, flags, param):
@@ -124,7 +124,7 @@ class FrameGrabber(Grabber):
             if key == 27:
                 cv2.destroyAllWindows()
                 "Exiting early..."
-                exit(1)
+                return self.currentFrame
 
         while not cv2.waitKey(30) == 27:
             ...
