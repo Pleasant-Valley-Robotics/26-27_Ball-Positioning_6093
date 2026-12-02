@@ -85,8 +85,8 @@ class FrameGrabber(Grabber):
     #def setFileName(self, name: str):
     #    return super().setFileName(name + ".mp4")
 
-    def changeFrame(self, ammount: int):
-        self.currentFrame += ammount
+    def changeFrame(self, amount: int):
+        self.currentFrame += amount
         self.loadVideo(self.currentFrame)
 
     def setFrame(self, start: int):

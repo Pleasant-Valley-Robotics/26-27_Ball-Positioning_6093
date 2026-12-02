@@ -16,8 +16,8 @@ def graphPoints(xPoints: np.ndarray, yPoints: np.ndarray, xLabel: str = "", yLab
     plt.show()
 
 def fitGraph(xPoints: np.ndarray, yPoints: np.ndarray, xLabel: str="", yLabel: str="", degree: int =3):
-    coeff = getPoly(xPoints, yPoints, degree)
-    x_line, y_line = evalPoly(coeff, min(xPoints), max(xPoints))
+    coef = getPoly(xPoints, yPoints, degree)
+    x_line, y_line = evalPoly(coef, min(xPoints), max(xPoints))
 
     plt.scatter(xPoints, yPoints)
 
@@ -152,7 +152,7 @@ def testFolder(folderPath: Path):
     plt.xlabel("Time (s)")
     plt.ylabel("Y Difference (m)")
     # plt.title("DIO Ball paths at some motor speed idk")
-    plt.title("Difference between Supertheoretical and actual Y position for DIO at 1300 motor speed")
+    plt.title("Difference between theoretical and actual Y position for DIO at 1300 motor speed")
     plt.show()
 
 if __name__ == "__main__":

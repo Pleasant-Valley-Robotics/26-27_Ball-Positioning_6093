@@ -50,13 +50,15 @@ def runVideo(filePath: Path):
     # grapher.graphPoints(timeStamps, realPoints[1], "Time (s)", "Y (m)")
 
 
-directory = Path("videos/MultiCompute_2")
+def runFolder(directory: Path):
+    for path in directory.rglob("*"):
+        if path.is_file():
+            runVideo(path)
+            # exit()
 
+# runFolder(Path("videos/MultiCompute_2"))
 
-for path in directory.rglob("*"):
-    if path.is_file():
-        runVideo(path)
-        # exit()
+runVideo(Path("videos/MultiCompute_2/1000_MotorSpeed/20261027_185022.mp4"))
 
 # grapher.testMultiple()
 # grapher.testSingle()
