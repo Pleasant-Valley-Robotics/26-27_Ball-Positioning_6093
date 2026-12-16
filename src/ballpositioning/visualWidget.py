@@ -2,7 +2,11 @@ import cv2
 import numpy as np
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+from matplotlib.widgets import SpanSelector
+
 import ballpositioning.converter as converter
+import ballpositioning.fileIO as fileIO
 
 class Grabber:
     filePath: Path
@@ -132,6 +136,48 @@ class FrameGrabber(Grabber):
         self.closeWindow()
 
         return self.currentFrame
+
+class PlotBoundGrabber:
+    def __init__(self) -> None:
+        self.fig, self.ax = plt.subplots()
+        self.working = False
+        self.span = SpanSelector(
+            self.ax,
+            self.on_select,
+            direction="horizontal",
+            useblit=True,
+            props=dict(alpha=0.3, facecolor="tab:blue"),
+            interactive=True
+        )
+
+        self.fig.canvas.mpl_connect('key_press_event', self.on_press)
+
+        self.lower = 0
+        self.upper = 0
+
+    def getUpperLower(self, xPoints, yPoints) -> tuple[int, int]:
+        self.working = True
+
+        self.ax.scatter(xPoints, yPoints)
+        plt.show()
+        while (self.working):
+            pass
+
+        return self.lower, self.upper
+
+
+    def on_select(self, xmin, xmax):
+        self.lower = xmin
+        self.upper = xmax
+
+    def on_press(self, event):
+        if event.key == ' ':
+            self.working = False
+            plt.close()
+        
+
+    
+
 
 if __name__ == "__main__":
     """

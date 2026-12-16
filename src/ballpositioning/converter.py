@@ -69,23 +69,35 @@ def houghCirclesMethod(img) -> tuple[float, float, float] | None:
         dp=1,
         minDist=30,
         param1=100,
-        param2=15,
-        minRadius=20,
+        param2=10,
+        minRadius=10,
         maxRadius=70
     )
     if circles is None:
         return None
     # print(len(circles))
     for x, y, r in circles[0, :]:
-        # print(r)
+        print(r)
         return x, y, r
 
 def contourMethod(img) -> tuple[int, int] | None:
     contours, _ = cv2.findContours(img, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     # print(len(contours))
     for cnt in contours:
-        (x, y), radius = cv2.minEnclosingCircle(cnt)
-        return int(x), int(y)
+        area = cv2.contourArea(cnt)
+
+        if area < 50:
+            continue
+
+        perimeter = cv2.arcLength(cnt, True)
+        if perimeter == 0:
+            continue
+
+        circularity = 4 * np.pi * (area / (perimeter ** 2))
+
+        if circularity > 0.75:
+            (x, y), radius = cv2.minEnclosingCircle(cnt)
+            return int(x), int(y)
 
 def getRegionOfInterest(image, circle: tuple[float, float, float]) -> tuple[np.ndarray, tuple[int, int]]:
     padding = 5
@@ -201,25 +213,28 @@ def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('
 
         mask = backGroundSubtractor.apply(mask)
 
-        circle = houghCirclesMethod(mask)
-
-        if circle is None:
-            # print("fuck you hough")
-            continue
-
-        roi, roiOffset = getRegionOfInterest(mask, circle)
-
-        position = getMomentPosition(roi)
+        # circle = houghCirclesMethod(mask)
 
         # cv2.imshow("Foreground", mask)
         # cv2.waitKey(0)
+
+        # if circle is None:
+        #     print("fuck you hough")
+        #     continue
+
+        # roi, roiOffset = getRegionOfInterest(mask, circle)
+
+        # position = getMomentPosition(roi)
+        position = contourMethod(mask)
 
         if position is None:
             # print("Can't find position of ball!")
             continue
 
-        xPoints = np.append(xPoints, position[0] + roiOffset[0])
-        yPoints = np.append(yPoints, position[1] + roiOffset[1])
+        xPoints = np.append(xPoints, position[0])
+        yPoints = np.append(yPoints, position[1])
+        # xPoints = np.append(xPoints, position[0] + roiOffset[0])
+        # yPoints = np.append(yPoints, position[1] + roiOffset[1])
         timeStamps = np.append(timeStamps, capture.get(cv2.CAP_PROP_POS_MSEC))
 
         currentFrame += 1
@@ -256,6 +271,14 @@ def transformPoints(matrix, coords: np.ndarray, timeStamps: np.ndarray) -> tuple
     correctedTime = correctedTime / (8 * 1000)
     return transformed_2d, correctedTime
 
+def filterPoints(coords:np.ndarray, timeStamps:np.ndarray, timeBounds:tuple[int,int]) -> tuple[np.ndarray, np.ndarray]:
+    mask = (timeStamps >= timeBounds[0]) & (timeStamps <= timeBounds[1])
+    filteredXs = coords[0][mask]
+    filteredYs = coords[1][mask]
+    filteredTimeStamps = timeStamps[mask]
+    filteredCoords = np.vstack((filteredXs, filteredYs))
+    return filteredCoords, filteredTimeStamps
+
 
 def getVideoFrame(videoPath: Path, desiredFrameNum: int) -> np.ndarray:
     capture = cv2.VideoCapture(str(videoPath.resolve()))
@@ -278,7 +301,7 @@ def loadImage(imagePath: str):
     return cv2.imread(imagePath)
 
 if __name__ == "__main__":
-    videoPath = Path("videos/MultiCompute_3/1300_Rhino/20261125_102438.mp4")
+    videoPath = Path("videos/MultiCompute_4/1000/20261202_140537.mp4")
     # videoPath = Path("videos/MultiCompute_2/1300_MotorSpeed/20261027_191051.mp4")
 
     #fileOutPath = "data.txt"

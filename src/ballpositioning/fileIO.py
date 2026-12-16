@@ -41,7 +41,7 @@ def getHeader(filePath: Path):
     if len(data) < 2:
         return
 
-    header = [point.split(" ") for point in points]
+    header = [[int(value) for value in point] for point in [(point.strip()).split(" ") for point in points]]
 
     return header
 

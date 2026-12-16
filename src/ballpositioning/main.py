@@ -1,8 +1,11 @@
 from ballpositioning.visualWidget import PointGrabber
 from ballpositioning.visualWidget import FrameGrabber
+from ballpositioning.visualWidget import PlotBoundGrabber
 import ballpositioning.converter as converter
 import ballpositioning.grapher as grapher
 import ballpositioning.fileIO as fileIO
+
+from ballpositioning.converter import filterPoints
 
 from pathlib import Path
 
@@ -32,14 +35,14 @@ def setHeader(filePath: Path):
         print("Could not grab points")
         return
     
-    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix("")
+    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix(".txt")
 
-    fileIO.writeHeader("raw" / outputFolder, [points[0], points[1], points[2]])
+    fileIO.writeHeader("data/raw" / outputFolder, [points[0], points[1], points[2]])
 
 def transformFile(filePath: Path):
-    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix("")
+    outputFolder: Path = (filePath.relative_to(Path("videos"))).with_suffix(".txt")
 
-    fileName = "raw" / outputFolder
+    fileName = "data/raw" / outputFolder
 
     coords, timeStamps = fileIO.loadData(str(fileName))
 
@@ -53,11 +56,18 @@ def transformFile(filePath: Path):
     if dimensions is None:
         return
 
-    matrix = converter.get2PTransformMatrix(header[0], header[1], dimensions)
+    matrix = converter.get2PTransformMatrix(header[0][0], header[0][1], dimensions)
 
     realPoints, correctedTime = converter.transformPoints(matrix, coords, timeStamps)
+
+    boundGrabber = PlotBoundGrabber()
+    timeBounds = boundGrabber.getUpperLower(correctedTime, realPoints[1])
+    if timeBounds is None:
+        return
+
+    filteredPoints, filteredTime = filterPoints(realPoints, correctedTime, timeBounds)
     
-    fileIO.writeData("transformed" / outputFolder, realPoints, correctedTime)
+    fileIO.writeData("transformed" / outputFolder, filteredPoints, filteredTime)
 
 
 def runVideo(filePath: Path):
@@ -108,10 +118,12 @@ def runFolder(directory: Path):
     for path in directory.rglob("*"):
         if path.is_file():
             print("Current File: " + path.stem)
-            quickRunVideo(path)
+            # quickRunVideo(path)
+            # setHeader(path)
+            transformFile(path)
             # exit()
 
-runFolder(Path("videos/MultiCompute_3"))
+runFolder(Path("videos/MultiCompute_3/1300_Rhino"))
 
 # runVideo(Path("videos/MultiCompute_3/1300_MotorSpeed/20261027_185022.mp4"))
 

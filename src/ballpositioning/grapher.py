@@ -66,6 +66,9 @@ def graphPoly(poly: Line, xAxis):
 
 def graphFile(filePath: str):
     coords, timeStamps = loadData(filePath)
+    fitGraph(timeStamps, coords[1], "Time (s)", "Y Position (m)")
+    fitGraph(timeStamps, coords[0], "Time (s)", "X Position (m)")
+    return
     plt.title("Y Position over Time")
     graphPoints(timeStamps, coords[1], "Time (s)", "Y Position (m)")
     plt.title("X Position over Time")
@@ -130,7 +133,7 @@ def plotAll(coords, timeStamps):
     yVel = yLine.deriv()
     yAcc = yVel.deriv()
     xVel = xLine.poly.deriv()
-    # graphPoly(yLine, timeStamps)
+    graphPoly(yLine, timeStamps)
     return yLine.residuals
     # V0s.append(getVelocityAtPoint(yPoly, xPoly, 0))
     # thetas.append(np.degrees(getAngleAtPoint(yPoly, xPoly, 0)))
@@ -143,23 +146,25 @@ def testFolder(folderPath: Path):
     data = []
     for file in folderPath.rglob("*"):
         coords, timeStamps = loadData(str(file))
+        if timeStamps[-1] > 2:
+            continue
         # compareTheoretical(coords, timeStamps)
         # quantifyDifference(coords, timeStamps)
         data.append(plotAll(coords, timeStamps))
     # print(getPercentError(-9.8, np.mean(data)))
-    plt.hist(data, 30, density=True)
-    # plt.xlabel("Time (s)")
-    plt.xlabel("Difference between actual")
+    # plt.hist(data, 30, density=True)
+    plt.xlabel("Time (s)")
+    # plt.xlabel("Difference between actual")
     # plt.ylabel("Y Difference (m)")
-    plt.ylabel("Number of occurences")
-    plt.title("DIO 2nd degree polynomial fit R^2")
+    # plt.ylabel("Number of occurences")
+    # plt.title("DIO 2nd degree polynomial fit R^2")
     # plt.title("Difference between Supertheoretical and actual Y position for DIO at 1300 motor speed")
     plt.show()
 
 if __name__ == "__main__":
     # testMultiple()
     # testSingle()
-    # graphFile("data/transformed/MultiCompute_2/1000_MotorSpeed/20261027_185022.txt")
-    testFolder(Path("data/transformed/MultiCompute_2/1300_MotorSpeed"))
+    # graphFile("data/transformed/MultiCompute_3/1300_Rhino/20261125_102229.txt")
+    testFolder(Path("data/transformed/MultiCompute_3/1300_Rhino"))
     # testFolder(Path("data/transformed/DIO_first_1000_Trials/"))
     # testDifferences()
