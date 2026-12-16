@@ -56,7 +56,7 @@ def transformFile(filePath: Path):
     if dimensions is None:
         return
 
-    matrix = converter.get2PTransformMatrix(header[0][0], header[0][1], dimensions)
+    matrix = converter.get2PTransformMatrix(header[0][0], header[1][0], dimensions)
 
     realPoints, correctedTime = converter.transformPoints(matrix, coords, timeStamps)
 
