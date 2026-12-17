@@ -45,7 +45,7 @@ class Line:
 
     def getDiff(self) -> float:
         yPredic = self.poly(self.xPoints)
-        return np.mean((self.yPoints - yPredic))
+        return np.sum((self.yPoints - yPredic))
 
     def deriv(self):
         return Line.fit2(self.poly.deriv(), self.xPoints, self.yPoints)
