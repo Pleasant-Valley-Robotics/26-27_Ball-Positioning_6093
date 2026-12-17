@@ -9,6 +9,8 @@ from ballpositioning.converter import filterPoints
 
 from pathlib import Path
 
+from tqdm import tqdm
+
 def quickRunVideo(filePath: Path):
 
     computeOutput = converter.computeVideo(filePath)
@@ -115,15 +117,18 @@ def runVideo(filePath: Path):
 
 
 def runFolder(directory: Path):
-    for path in directory.rglob("*"):
-        if path.is_file():
-            print("Current File: " + path.stem)
-            # quickRunVideo(path)
-            # setHeader(path)
-            transformFile(path)
-            # exit()
+    fileCount = sum(1 for item in directory.rglob("*") if item.is_file())
+    with tqdm(total=fileCount) as pbar:
+        for path in directory.rglob("*"):
+            if path.is_file():
+                # print("Current File: " + path.stem)
+                # quickRunVideo(path)
+                # setHeader(path)
+                transformFile(path)
+                # exit()
+                pbar.update()
 
-runFolder(Path("videos/MultiCompute_3/1300_Rhino"))
+runFolder(Path("videos/MultiCompute_4"))
 
 # runVideo(Path("videos/MultiCompute_3/1300_MotorSpeed/20261027_185022.mp4"))
 

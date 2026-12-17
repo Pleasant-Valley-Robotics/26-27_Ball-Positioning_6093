@@ -206,7 +206,7 @@ def computeVideo(videoPath: Path, startFrame: int = 0, endFrame: float = float('
         ret, frame = capture.read()
 
         if ret == False or currentFrame > endFrame:
-            print("Reached the end of the video or failed to load frame.")
+            # print("Reached the end of the video or failed to load frame.")
             break
 
         mask = getColorMask(frame)

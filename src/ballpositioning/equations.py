@@ -22,7 +22,36 @@ class Line:
         self.residuals = residuals
 
     @classmethod
-    def fit(cls, xPoints, yPoints, deg=3):
+    def fit(cls, xPoints, yPoints, deg=3, max_iters=5, sigmaThreshold=2.5):
+        xPoints -= xPoints[0]
+        yPoints -= yPoints[0]
+        mask = np.ones(len(xPoints), dtype=bool)
+
+        for _ in range(max_iters):
+            predic, data = Polynomial.fit(xPoints[mask], yPoints[mask], deg, full=True)
+
+            residuals = np.abs(yPoints - predic(xPoints))
+
+            mad = np.median(residuals[mask]) # type: ignore
+
+            robustStd = 1.4826 * mad # bro just trust me
+
+            if robustStd < 1e-9:
+                break
+
+            newMask = residuals < (sigmaThreshold * robustStd)
+
+            if np.array_equal(mask, newMask) or np.sum(newMask) < 4:
+                break
+
+            mask = newMask
+
+        poly, data = Polynomial.fit(xPoints[mask], yPoints[mask], deg, full=True)
+        residuals: np.int32 = data[0] # type: ignore
+        return Line(poly, residuals, xPoints, yPoints)
+
+    @classmethod
+    def simpleFit(cls, xPoints, yPoints, deg=3):
         poly, data = Polynomial.fit(xPoints, yPoints, deg, full=True)
         residuals: np.int32 = data[0] # type: ignore
         return Line(poly, residuals, xPoints, yPoints)
